@@ -123,3 +123,5 @@ a.stat{display:block;text-decoration:none;color:var(--text)}
 
 .pipb{min-height:44px;padding:0 12px;font-size:.85rem;margin-left:auto}
 .live .pipb+.fin{margin-left:8px}
+
+.re4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}.re4 label{font-size:.75rem}.re4 input{width:100%;min-height:44px}

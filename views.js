@@ -129,12 +129,13 @@ export async function workoutView(v) {
     if (!t) return;
     const r = rs.find(x => x.id === t.dataset.r);
     const d = sheet(`<h3>${esc(r.title)}</h3>${r.exercises.map(x => `<p class="rl2"><span>${esc(exName(x.exerciseId))}</span><span class="muted">${x.sets.length} × ${rng(x.sets[0])}</span></p>`).join('')}
-      <button class="btn big" data-a="start">Start ${esc(r.title)}</button><div class="row"><button data-a="dup">Duplicate</button><button data-a="del" class="danger">Delete</button></div>`);
+      <button class="btn big" data-a="start">Start ${esc(r.title)}</button><button class="btn2" data-a="edit">Edit routine</button><div class="row"><button data-a="dup">Duplicate</button><button data-a="del" class="danger">Delete</button></div>`);
     d.onclick = async ev => {
       const a = ev.target.dataset.a; if (!a) return;
       if (a === 'del' && !confirm('Delete this routine?')) return;
       d.close();
       if (a === 'start') return go(r);
+      if (a === 'edit') return editRoutine(r, () => workoutView(v));
       if (a === 'dup') await S.set('routines/r_' + Date.now().toString(36), { ...Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'id')), title: r.title + ' copy', order: rs.length, updatedAt: Date.now() });
       else await S.del('routines/' + r.id);
       workoutView(v);
@@ -153,6 +154,46 @@ export function pickExercise() {
     d.onclick = e => { const i = e.target.closest('.item'); if (i) { pick = i.dataset.id; d.close(); } };
     d.addEventListener('close', () => res(pick));
   });
+}
+
+// Change a routine: rename, swap or remove exercises, reorder, sets, rep range and rest time.
+function editRoutine(r, done) {
+  const R = JSON.parse(JSON.stringify(r)), d = sheet('<div id="re"></div>'), num = (el, lo, hi) => Math.min(hi, Math.max(lo, parseInt(el.value) || 0));
+  const draw = () => {
+    $('#re', d).innerHTML = `<h3>Edit routine</h3><label>Name<input id="rn" maxlength="60" value="${esc(R.title)}"></label>
+      ${R.exercises.map((x, i) => `<div class="card" data-i="${i}"><b>${esc(exName(x.exerciseId))}</b>
+        <div class="re4"><label>Sets<input data-f="n" type="number" inputmode="numeric" min="1" max="12" value="${x.sets.length}"></label>
+        <label>Reps from<input data-f="a" type="number" inputmode="numeric" min="1" max="100" value="${x.sets[0]?.repsMin ?? ''}"></label>
+        <label>to<input data-f="b" type="number" inputmode="numeric" min="1" max="100" value="${x.sets[0]?.repsMax ?? ''}"></label>
+        <label>Rest (sec)<input data-f="rest" type="number" inputmode="numeric" min="0" max="900" value="${x.restSec || ''}"></label></div>
+        <div class="row"><button data-e="up" aria-label="Move up">↑</button><button data-e="dn" aria-label="Move down">↓</button><button data-e="swap">Swap</button><button data-e="rm" class="danger">Remove</button></div></div>`).join('') || '<p class="muted">No exercises yet.</p>'}
+      <button class="btn2" data-e="add">+ Add exercise</button><div class="row"><button data-e="cancel">Cancel</button><button class="btn" data-e="save">Save</button></div>`;
+  };
+  draw();
+  d.oninput = e => {
+    const el = e.target;
+    if (el.id === 'rn') return void (R.title = el.value.slice(0, 60));
+    const f = el.dataset.f, x = R.exercises[+el.closest('[data-i]')?.dataset.i]; if (!f || !x) return;
+    if (f === 'n') { const n = num(el, 1, 12); if (el.value === '') return; while (x.sets.length < n) x.sets.push({ ...x.sets[x.sets.length - 1] }); x.sets.length = n; }
+    else if (f === 'rest') x.restSec = num(el, 0, 900);
+    else { const n = el.value === '' ? null : num(el, 1, 100); x.sets.forEach(s => { s[f === 'a' ? 'repsMin' : 'repsMax'] = n; }); }
+  };
+  d.onclick = async e => {
+    const b = e.target.closest('[data-e]'); if (!b) return;
+    const k = b.dataset.e, i = +b.closest('[data-i]')?.dataset.i, L = R.exercises;
+    if (k === 'cancel') return d.close();
+    if (k === 'save') {
+      R.title = R.title.trim() || r.title;
+      await S.set('routines/' + r.id, Object.fromEntries(Object.entries({ ...R, updatedAt: Date.now() }).filter(([q]) => q !== 'id')));
+      d.close(); toast('Routine saved'); return done();
+    }
+    if (k === 'up' && i > 0) [L[i - 1], L[i]] = [L[i], L[i - 1]];
+    else if (k === 'dn' && i < L.length - 1) [L[i + 1], L[i]] = [L[i], L[i + 1]];
+    else if (k === 'rm') L.splice(i, 1);
+    else if (k === 'swap') { const id = await pickExercise(); if (id) L[i].exerciseId = id; }
+    else if (k === 'add') { const id = await pickExercise(); if (id) L.push({ exerciseId: id, restSec: 90, notes: '', supersetId: null, sets: Array.from({ length: 3 }, () => ({ type: 'normal', weight: null, repsMin: 8, repsMax: 12 })) }); }
+    draw();
+  };
 }
 
 export const editExercise = x => form(x, () => exercisesView($('#view')));
