@@ -125,3 +125,8 @@ a.stat{display:block;text-decoration:none;color:var(--text)}
 .live .pipb+.fin{margin-left:8px}
 
 .re4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}.re4 label{font-size:.75rem}.re4 input{width:100%;min-height:44px}
+
+.sug.heavy{background:color-mix(in srgb,#e5484d 22%,transparent);border-left:4px solid #e5484d}.sug.heavy b{color:#ff6b6b}
+.heavybar{display:flex;flex-direction:column;gap:2px;margin:8px 0;padding:10px 14px;border-radius:12px;background:#e5484d;color:#fff}.heavybar span{font-size:.9rem}
+
+.pvm{min-height:36px;font-size:.78rem;margin:2px 0 6px}

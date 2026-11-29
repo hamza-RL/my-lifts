@@ -126,7 +126,7 @@ Hip Abductor Machine|M|aa|gl
 Hip Adductor Machine|M|ad
 Nordic Hamstring Curl|W|ha|gl|br
 Wall Sit|W|qu||du
-Calf Raises (machine/press)|M|cv
+Standing Calf Raises|M|cv
 Standing Calf Raises|M|cv
 Seated Calf Raise|M|cv
 Smith Machine Calf Raise|S|cv
@@ -167,16 +167,17 @@ export const SEED = RAW.split('\n').map(l => {
 
 // [exercise name, sets, repsMin, repsMax, optional note]
 export const SEED_ROUTINES = [
-  ['Push A', [['30° Incline Dumbbell Press', 3, 8, 10], ['Seated Chest Press Machine', 3, 8, 10], ['Lateral Raise Machine', 4, 12, 15],
-    ['Pec Deck Fly', 2, 12, 15], ['Overhead Cable Triceps Extension', 3, 12, 15], ['Machine Ab Crunch', 2, 12, 15]]],
-  ['Pull A', [['Lat Pulldown', 4, 8, 10], ['Seated Cable Row', 3, 8, 10], ['Straight-Arm Cable Pulldown', 2, 12, 15],
+  ['Push A', [['Bench Press (Barbell)', 3, 8, 10], ['30° Incline Dumbbell Press', 3, 8, 10], ['Lateral Raise Machine', 4, 12, 15],
+    ['Pec Deck Fly', 2, 12, 15], ['Cable Triceps Pushdown', 3, 12, 15, 'V-bar'], ['Machine Ab Crunch', 2, 12, 15]]],
+  ['Pull A', [['Lat Pulldown', 4, 8, 10, 'Wide grip, overhand'], ['Seated Cable Row', 3, 8, 10], ['Straight-Arm Cable Pulldown', 2, 12, 15],
     ['Reverse Pec Deck Fly', 3, 12, 15], ['Machine Biceps Curl', 3, 12, 15], ['DB Wrist Curls', 2, 15, 20]]],
-  ['Legs A', [['Hip Abductor Machine', 2, 15, 20], ['Leg Press', 4, 8, 10], ['Leg Extensions', 3, 12, 15],
-    ['Seated Leg Curl', 3, 12, 15], ['Calf Raises (machine/press)', 3, 12, 15]]],
+  ['Legs A', [['Smith Machine Squat', 3, 8, 10], ['Leg Press', 3, 8, 12, '45° leg press'], ['Seated Leg Curl', 3, 10, 15], ['Leg Extensions', 3, 10, 15],
+    ['Hip Abductor Machine', 2, 12, 15], ['Standing Calf Raises', 3, 10, 15]]],
   ['Push B', [['Overhead Shoulder Press Machine', 3, 8, 10], ['30° Incline Dumbbell Press', 3, 8, 10], ['Lateral Raise Machine', 4, 12, 15],
-    ['Seated Chest Press Machine', 2, 8, 10], ['Cable Triceps Pushdown', 3, 12, 15], ['Machine Ab Crunch', 2, 12, 15]]],
+    ['Seated Chest Press Machine', 2, 8, 10], ['Cable Triceps Pushdown', 3, 12, 15, 'Straight bar'], ['Machine Ab Crunch', 2, 12, 15]]],
   ['Pull B', [['Close-Grip Lat Pulldown (V-bar)', 3, 8, 10], ['Chest-Supported Machine Row', 3, 8, 10], ['Reverse Pec Deck Fly', 3, 12, 15],
-    ['Dumbbell Hammer Curls', 3, 10, 12], ['Hanging Knee Raises', 2, 8, 12], ['DB Reverse Curls', 2, 12, 15]]],
-  ['Legs B', [['Hip Abductor Machine', 2, 15, 20], ['Leg Press', 3, 8, 10, 'Feet high'], ['45° Back Extensions', 3, 10, 15],
-    ['Seated Leg Curl', 3, 12, 15], ['Standing Calf Raises', 3, 12, 15]]]
+    ['Dumbbell Hammer Curls', 3, 10, 12], ['Machine Ab Crunch', 2, 12, 15], ['DB Reverse Curls', 2, 12, 15]]],
+  ['Legs B', [['Dumbbell Romanian Deadlift', 3, 8, 10], ['Leg Press', 3, 8, 12, '45° leg press'], ['Seated Leg Curl', 3, 10, 15],
+    ['Hip Abductor Machine', 2, 12, 15], ['Standing Calf Raises', 3, 10, 15]]]
 ];
+export const EXTRA_ROUTINES = [];

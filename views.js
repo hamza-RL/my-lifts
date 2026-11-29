@@ -166,6 +166,7 @@ function editRoutine(r, done) {
         <label>Reps from<input data-f="a" type="number" inputmode="numeric" min="1" max="100" value="${x.sets[0]?.repsMin ?? ''}"></label>
         <label>to<input data-f="b" type="number" inputmode="numeric" min="1" max="100" value="${x.sets[0]?.repsMax ?? ''}"></label>
         <label>Rest (sec)<input data-f="rest" type="number" inputmode="numeric" min="0" max="900" value="${x.restSec || ''}"></label></div>
+        <label>Previous values from<select data-f="pv"><option value="">Automatic</option><option value="routine"${x.prevFrom === 'routine' ? ' selected' : ''}>This workout, last time I did it</option><option value="exercise"${x.prevFrom === 'exercise' ? ' selected' : ''}>Any workout, last time I did the exercise</option></select></label>
         <div class="row"><button data-e="up" aria-label="Move up">↑</button><button data-e="dn" aria-label="Move down">↓</button><button data-e="swap">Swap</button><button data-e="rm" class="danger">Remove</button></div></div>`).join('') || '<p class="muted">No exercises yet.</p>'}
       <button class="btn2" data-e="add">+ Add exercise</button><div class="row"><button data-e="cancel">Cancel</button><button class="btn" data-e="save">Save</button></div>`;
   };
@@ -175,6 +176,7 @@ function editRoutine(r, done) {
     if (el.id === 'rn') return void (R.title = el.value.slice(0, 60));
     const f = el.dataset.f, x = R.exercises[+el.closest('[data-i]')?.dataset.i]; if (!f || !x) return;
     if (f === 'n') { const n = num(el, 1, 12); if (el.value === '') return; while (x.sets.length < n) x.sets.push({ ...x.sets[x.sets.length - 1] }); x.sets.length = n; }
+    else if (f === 'pv') x.prevFrom = el.value;
     else if (f === 'rest') x.restSec = num(el, 0, 900);
     else { const n = el.value === '' ? null : num(el, 1, 100); x.sets.forEach(s => { s[f === 'a' ? 'repsMin' : 'repsMax'] = n; }); }
   };

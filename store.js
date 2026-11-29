@@ -131,12 +131,13 @@ export async function shareBackup() {
 // Puts a backup file's data into the account you are logged in to. Same ids are overwritten, nothing else is deleted.
 export async function importBackup(o) {
   if (o?.app !== 'my-lifts' || !o.data) throw new Error('This is not a My Lifts backup file.');
-  let n = 0;
+  let n = 0; const by = {}, paths = [];
   for (const c of COLLECTIONS) {
     if (c === 'meta' || c === 'activeWorkout') continue;
-    for (const { id, ...d } of o.data[c] || []) { if (d.warmupSteps) d.warmupSteps = normSteps(d.warmupSteps); await be().set(`${c}/${id}`, d); n++; }
+    for (const { id, ...d } of o.data[c] || []) { if (d.warmupSteps) d.warmupSteps = normSteps(d.warmupSteps); await be().set(`${c}/${id}`, d); n++; by[c] = (by[c] || 0) + 1; paths.push(`${c}/${id}`); }
   }
-  return n;
+  for (const p of paths) if (!(await get(p))) throw new Error(`Saved, but could not read ${p} back. Check your connection and login.`);
+  return { n, by };
 }
 // Safety copy kept inside this phone's browser, separate from your account. It survives a lost login.
 const sdb = () => new Promise((res, rej) => { const r = indexedDB.open('mylifts-safe', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });

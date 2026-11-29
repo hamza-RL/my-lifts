@@ -36,7 +36,7 @@ export async function startWorkout(routine) {
   const exercises = [];
   for (const e of routine?.exercises || []) {
     await stats(e.exerciseId);
-    exercises.push({ exerciseId: e.exerciseId, notes: e.notes || '', restSec: e.restSec || cfg.restSmall,
+    exercises.push({ exerciseId: e.exerciseId, notes: e.notes || '', prevFrom: e.prevFrom || '', restSec: e.restSec || cfg.restSmall,
       sets: e.sets.map(s => ({ type: s.type || 'normal', weight: s.weight ?? null, reps: null, duration: null, distance: null, done: false,
         target: s.repsMin ? (s.repsMin === s.repsMax ? `${s.repsMin}` : `${s.repsMin}–${s.repsMax}`) : '' })) });
   }
@@ -45,9 +45,13 @@ export async function startWorkout(routine) {
 }
 export const startFrom = w => startWorkout({ id: w.routineId, title: w.title, exercises: w.exercises.map(e => ({ ...e, sets: e.sets.map(s => ({ type: s.type, weight: s.weight, repsMin: s.reps, repsMax: s.reps })) })) });
 
+// Where "previous" comes from: 'routine' = the last time you did this exercise in THIS workout (e.g. heavy bench on Push B),
+// 'exercise' = the last time you did it anywhere. Set per exercise; if not set, heavy exercises use 'routine', others use the Profile setting.
+const prevMode = x => x.prevFrom || (heavyOf(x) ? 'routine' : cfg.previousFrom);
+const pvBtn = x => W.routineId ? `<button class="chip pvm" data-l="pvm">Previous: ${prevMode(x) === 'routine' ? 'this workout last time' : 'any workout'}</button>` : '';
 const prevOf = (x, j) => {
   const st = ST[x.exerciseId]; if (!st) return null;
-  const from = cfg.previousFrom === 'routine' && W.routineId && st.lastRoutineSets?.[W.routineId] || st.lastSets;
+  const from = prevMode(x) === 'routine' && W.routineId && st.lastRoutineSets?.[W.routineId] || st.lastSets;
   return from?.[j] || from?.[from.length - 1] || null;
 };
 const prevTxt = (p, type) => !p ? '–' : (COLS[type] || COLS.wr).map(f => p[f] != null ? p[f] : '').filter(x => x !== '').join(' × ') || '–';
@@ -99,7 +103,16 @@ const sugOf = x => {
   if (!(COLS[exById(x.exerciseId)?.type || 'wr'] || COLS.wr).includes('weight')) return null;
   return suggest(x.exerciseId, WS, cfg, x.sets.map(s => parseRange(s.target)).find(Boolean));
 };
-const sugHtml = x => { const g = sugOf(x); return g ? `<div class="sug"><span>Try <b>${g.weight} ${cfg.weightUnit} × ${g.reps}${g.kind === 'build' ? '+' : ''}</b><small>${esc(g.why)} · last: ${esc(g.last)}</small></span><button data-l="sug">Apply</button></div>` : ''; };
+// A heavy exercise is one whose rep target tops out at 6 or fewer (like 3 x 5-6). It gets a warning, not an overload suggestion.
+const heavyOf = x => { const r = x.sets.map(s => parseRange(s.target)).find(Boolean); return r && r[1] <= 6 ? r : null; };
+const heavyList = () => W.exercises.map(x => ({ x, r: heavyOf(x) })).filter(o => o.r);
+const heavyBar = () => { const h = heavyList(); return h.length ? `<div class="heavybar"><b>HEAVY DAY</b><span>${h.map(o => `${esc(exName(o.x.exerciseId))} ${o.x.sets.length} × ${o.r[0]}–${o.r[1]}`).join(', ')}. Go heavy, not your normal weight.</span></div>` : ''; };
+const sugHtml = x => {
+  const hv = heavyOf(x);
+  if (hv) { const g = sugOf(x); return `<div class="sug heavy"><span><b>HEAVY SET: ${x.sets.length} × ${hv[0]}–${hv[1]}</b><small>Go heavy, not your normal weight.${g ? ' Last time: ' + esc(g.last) : ''}</small></span></div>`; }
+  return sugHtmlNormal(x);
+};
+const sugHtmlNormal = x => { const g = sugOf(x); return g ? `<div class="sug"><span>Try <b>${g.weight} ${cfg.weightUnit} × ${g.reps}${g.kind === 'build' ? '+' : ''}</b><small>${esc(g.why)} · last: ${esc(g.last)}</small></span><button data-l="sug">Apply</button></div>` : ''; };
 async function askWeight() { // the first time you start a workout on a day without a weigh-in
   W.askedW = true; save();
   const t = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Casablanca' });
@@ -119,9 +132,9 @@ async function askWeight() { // the first time you start a workout on a day with
 }
 function draw(v) {
   v.innerHTML = `<header class="top live"><div><input id="wt" class="ttl" maxlength="60" aria-label="Workout title" value="${esc(W.title)}"><small id="dur" class="muted"></small></div>
-    ${FW.supported() ? '<button class="btn2 pipb" data-l="pip">Floating timer</button>' : ''}<button class="btn fin" data-l="fin">Finish</button></header>
+    ${FW.supported() ? '<button class="btn2 pipb" data-l="pip">Floating timer</button>' : ''}<button class="btn fin" data-l="fin">Finish</button></header>${heavyBar()}
     ${W.exercises.map((x, i) => { const e = exById(x.exerciseId), t = e?.type || 'wr'; return `<section class="card ex" data-i="${i}">
-      <div class="rh"><button class="link" data-l="info">${esc(e?.name || x.exerciseId)}</button><button class="icon" data-l="exm" aria-label="Exercise menu">⋯</button></div>
+      <div class="rh"><button class="link" data-l="info">${esc(e?.name || x.exerciseId)}</button><button class="icon" data-l="exm" aria-label="Exercise menu">⋯</button></div>${pvBtn(x)}
       <textarea data-k="notes" rows="1" placeholder="Notes" aria-label="Notes">${esc(x.notes)}</textarea>${sugHtml(x)}
       <div class="sr hd" style="--n:${(COLS[t] || COLS.wr).length}"><span>Set</span><span>Previous</span>${(COLS[t] || COLS.wr).map(f => `<span>${HEAD[f]}</span>`).join('')}<span></span></div>
       ${x.sets.map((s, j) => row(x, i, s, j, t)).join('')}
@@ -138,6 +151,11 @@ export async function liveView(v) {
   WS = await S.list('workouts');
   FW.info(W.title, W.startTs);
   draw(v);
+  if (!W.heavyAsked && heavyList().length) {
+    W.heavyAsked = true; save();
+    const hs = sheet(`<h3>Heavy day</h3><p>${heavyList().map(o => `<b>${esc(exName(o.x.exerciseId))}</b>: ${o.x.sets.length} × ${o.r[0]}–${o.r[1]}`).join('<br>')}</p><p class="muted">Load it heavy today. This is not a normal push day.</p><button class="btn" data-w="ok">Got it</button>`);
+    hs.onclick = e => { if (e.target.dataset.w) hs.close(); };
+  }
   if (!W.askedW) askWeight();
   timers.forEach(clearInterval); timers = [setInterval(tick, 500)];
   const wl = async () => { try { if (cfg.keepAwake && !document.hidden) lock = await navigator.wakeLock?.request('screen'); } catch { /* unsupported */ } };
@@ -154,6 +172,12 @@ export async function liveView(v) {
     const b = e.target.closest('[data-l]'); if (!b) return;
     const l = b.dataset.l, [x, i, j] = at(b), t = x && (exById(x.exerciseId)?.type || 'wr');
     if (l === 'pip') { FW.info(W.title, W.startTs); FW.askPerm(); return FW.open().catch(() => toast('Your browser cannot show a floating timer here.')); }
+    if (l === 'pvm') {
+      x.prevFrom = prevMode(x) === 'routine' ? 'exercise' : 'routine'; save(); draw(v);
+      const r = await S.get('routines/' + W.routineId); // remember the choice for next time
+      if (r) { const { id: _id, ...rd } = r; rd.exercises = (rd.exercises || []).map(e => e.exerciseId === x.exerciseId ? { ...e, prevFrom: x.prevFrom } : e); await S.set('routines/' + W.routineId, rd); }
+      return toast(x.prevFrom === 'routine' ? 'Previous now comes from this workout, saved for next time.' : 'Previous now comes from any workout, saved for next time.');
+    }
     if (l === 'info') return exerciseDetail(exById(x.exerciseId), 'cha');
     if (l === 'sug') { const g = sugOf(x); if (!g) return; x.sets.forEach(s => { if (!s.done && s.type === 'normal') { s.weight = g.weight; s.target = String(g.reps); } }); save(); draw(v); return toast(`Set to ${g.weight} ${cfg.weightUnit}`); }
     if (l === 'ck') {

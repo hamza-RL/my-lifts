@@ -9,6 +9,7 @@ import { statsView } from './stats.js';
 import { historyView } from './history.js';
 import { compareView } from './compare.js';
 import { seedOnce, exercisesView, workoutView } from './views.js';
+import { SEED_ROUTINES, EXTRA_ROUTINES, slug } from './data.js';
 
 const $ = (s, r = document) => r.querySelector(s), root = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -121,7 +122,7 @@ async function profile(v) {
     <h2>Account</h2><div class="card">${u ? `<p>${esc(u.email)}</p>
       <button class="btn2" data-a="out">Sign out</button>`
       : '<p class="muted">Demo mode: no account yet.</p>'}</div>
-    <h2>Data</h2><div class="card"><p class="muted"><small>Last backup: ${S.lastBackup() ? new Date(S.lastBackup()).toLocaleDateString('en-GB') : 'never'}. A safety copy is also kept on this phone automatically.</small></p><button class="btn2" data-a="backup">Download backup file</button><button class="btn2" data-a="share">Send backup to Google Drive or another app</button><button class="btn2" data-a="restore">Restore from a backup file</button><input type="file" id="rf" accept=".json,application/json" hidden><button class="btn2" data-a="seed">Import my starting numbers</button><button class="btn2" data-a="demo">Load a year of demo data</button><button class="btn2 danger" data-a="undemo">Delete demo data</button></div>
+    <h2>Data</h2><div class="card"><p class="muted"><small>Last backup: ${S.lastBackup() ? new Date(S.lastBackup()).toLocaleDateString('en-GB') : 'never'}. A safety copy is also kept on this phone automatically.</small></p><button class="btn2" data-a="backup">Download backup file</button><button class="btn2" data-a="share">Send backup to Google Drive or another app</button><button class="btn2" data-a="restore">Restore from a backup file</button><button class="btn2" data-a="plan">Reset my routines to the new plan (no file needed)</button><input type="file" id="rf" hidden><button class="btn2" data-a="seed">Import my starting numbers</button><button class="btn2" data-a="demo">Load a year of demo data</button><button class="btn2 danger" data-a="undemo">Delete demo data</button></div>
     <h2>About</h2><div class="card"><p>App version: <b id="ver">${esc(version)}</b><br>Data schema version: <b>${S.SCHEMA_VERSION}</b><br>
       Mode: ${S.cloudConfigured ? 'Cloud sync' : 'Demo (this device only)'}</p><button class="btn2" data-a="check">Check for updates</button></div>`;
   $('#sf').onchange = async e => {
@@ -140,12 +141,19 @@ document.addEventListener('click', async e => {
   try {
     if (k === 'backup') { await S.downloadBackup(); toast('Backup downloaded.'); }
     else if (k === 'share') { toast((await S.shareBackup()) ? 'Backup sent.' : 'Backup downloaded.'); }
+    else if (k === 'plan') {
+      if (!confirm('Replace your Push, Pull and Legs A/B routines with the new plan? Your workout history is not changed.')) return;
+      let i = 0;
+      for (const [title, ex] of [...SEED_ROUTINES, ...EXTRA_ROUTINES]) await S.set('routines/' + slug(title), { title, order: i++, folderId: null, updatedAt: Date.now(),
+        exercises: ex.map(([n, s, a, b, note]) => ({ exerciseId: slug(n), restSec: /press|pulldown|row|squat|deadlift/i.test(n) ? 150 : 90, notes: note || '', supersetId: null, sets: Array.from({ length: s }, () => ({ type: 'normal', weight: null, repsMin: a, repsMax: b })) })) });
+      toast(`Done. You now have ${(await S.list('routines')).length} routines. Open the Workout tab.`);
+    }
     else if (k === 'restore') {
       const f = $('#rf'); f.value = ''; f.onchange = async () => {
         try {
           const o = JSON.parse(await f.files[0].text());
           if (!confirm('Put everything from this backup into the account you are logged in to? Nothing is deleted.')) return;
-          toast('Restoring…'); toast(`Restored ${await S.importBackup(o)} items.`); route();
+          toast('Restoring…'); const r = await S.importBackup(o); toast('Restored and checked: ' + Object.entries(r.by).map(([c, k]) => `${c} ${k}`).join(', ') + '. Open the Workout tab.'); route();
         } catch (err) { toast(S.errMsg(err)); }
       }; f.click();
     }
