@@ -36,7 +36,7 @@ export async function startWorkout(routine) {
   const exercises = [];
   for (const e of routine?.exercises || []) {
     await stats(e.exerciseId);
-    exercises.push({ exerciseId: e.exerciseId, notes: e.notes || '', prevFrom: e.prevFrom || '', restSec: e.restSec || cfg.restSmall,
+    exercises.push({ exerciseId: e.exerciseId, notes: e.notes || '', prevFrom: e.prevFrom || '', heavy: !!e.heavy, restSec: e.restSec || cfg.restSmall,
       sets: e.sets.map(s => ({ type: s.type || 'normal', weight: s.weight ?? null, reps: null, duration: null, distance: null, done: false,
         target: s.repsMin ? (s.repsMin === s.repsMax ? `${s.repsMin}` : `${s.repsMin}–${s.repsMax}`) : '' })) });
   }
@@ -104,12 +104,17 @@ const sugOf = x => {
   return suggest(x.exerciseId, WS, cfg, x.sets.map(s => parseRange(s.target)).find(Boolean));
 };
 // A heavy exercise is one whose rep target tops out at 6 or fewer (like 3 x 5-6). It gets a warning, not an overload suggestion.
-const heavyOf = x => { const r = x.sets.map(s => parseRange(s.target)).find(Boolean); return r && r[1] <= 6 ? r : null; };
+// Heavy = marked as heavy in the routine, or the rep target tops out at 6 or fewer.
+const heavyOf = x => { const r = x.sets.map(s => parseRange(s.target)).find(Boolean); return x.heavy ? (r || [0, 0]) : r && r[1] <= 6 ? r : null; };
+const rr = r => (r[0] ? ` × ${r[0]}–${r[1]}` : '');
 const heavyList = () => W.exercises.map(x => ({ x, r: heavyOf(x) })).filter(o => o.r);
-const heavyBar = () => { const h = heavyList(); return h.length ? `<div class="heavybar"><b>HEAVY DAY</b><span>${h.map(o => `${esc(exName(o.x.exerciseId))} ${o.x.sets.length} × ${o.r[0]}–${o.r[1]}`).join(', ')}. Go heavy, not your normal weight.</span></div>` : ''; };
+const heavyBar = () => { const h = heavyList(); return h.length ? `<div class="heavybar"><b>HEAVY DAY</b><span>${h.map(o => `${esc(exName(o.x.exerciseId))} ${o.x.sets.length}${rr(o.r)}`).join(', ')}. Go heavy, not your normal weight.</span></div>` : ''; };
 const sugHtml = x => {
   const hv = heavyOf(x);
-  if (hv) { const g = sugOf(x); return `<div class="sug heavy"><span><b>HEAVY SET: ${x.sets.length} × ${hv[0]}–${hv[1]}</b><small>Go heavy, not your normal weight.${g ? ' Last time: ' + esc(g.last) : ''}</small></span></div>`; }
+  if (hv) {
+    const lr = W.routineId && ST[x.exerciseId]?.lastRoutineSets?.[W.routineId], txt = lr?.length ? lr.map(s => `${s.weight ?? '-'}×${s.reps ?? '-'}`).join(', ') : '';
+    return `<div class="sug heavy"><span><b>HEAVY: ${x.sets.length}${rr(hv)}</b><small>Go heavy, not your normal weight.${txt ? ' Last heavy day: ' + esc(txt) : ' No earlier heavy day logged yet.'}</small></span></div>`;
+  }
   return sugHtmlNormal(x);
 };
 const sugHtmlNormal = x => { const g = sugOf(x); return g ? `<div class="sug"><span>Try <b>${g.weight} ${cfg.weightUnit} × ${g.reps}${g.kind === 'build' ? '+' : ''}</b><small>${esc(g.why)} · last: ${esc(g.last)}</small></span><button data-l="sug">Apply</button></div>` : ''; };
@@ -133,7 +138,7 @@ async function askWeight() { // the first time you start a workout on a day with
 function draw(v) {
   v.innerHTML = `<header class="top live"><div><input id="wt" class="ttl" maxlength="60" aria-label="Workout title" value="${esc(W.title)}"><small id="dur" class="muted"></small></div>
     ${FW.supported() ? '<button class="btn2 pipb" data-l="pip">Floating timer</button>' : ''}<button class="btn fin" data-l="fin">Finish</button></header>${heavyBar()}
-    ${W.exercises.map((x, i) => { const e = exById(x.exerciseId), t = e?.type || 'wr'; return `<section class="card ex" data-i="${i}">
+    ${W.exercises.map((x, i) => { const e = exById(x.exerciseId), t = e?.type || 'wr'; return `<section class="card ex${heavyOf(x) ? ' hv' : ''}" data-i="${i}">
       <div class="rh"><button class="link" data-l="info">${esc(e?.name || x.exerciseId)}</button><button class="icon" data-l="exm" aria-label="Exercise menu">⋯</button></div>${pvBtn(x)}
       <textarea data-k="notes" rows="1" placeholder="Notes" aria-label="Notes">${esc(x.notes)}</textarea>${sugHtml(x)}
       <div class="sr hd" style="--n:${(COLS[t] || COLS.wr).length}"><span>Set</span><span>Previous</span>${(COLS[t] || COLS.wr).map(f => `<span>${HEAD[f]}</span>`).join('')}<span></span></div>
@@ -153,7 +158,7 @@ export async function liveView(v) {
   draw(v);
   if (!W.heavyAsked && heavyList().length) {
     W.heavyAsked = true; save();
-    const hs = sheet(`<h3>Heavy day</h3><p>${heavyList().map(o => `<b>${esc(exName(o.x.exerciseId))}</b>: ${o.x.sets.length} × ${o.r[0]}–${o.r[1]}`).join('<br>')}</p><p class="muted">Load it heavy today. This is not a normal push day.</p><button class="btn" data-w="ok">Got it</button>`);
+    const hs = sheet(`<h3>Heavy day</h3><p>${heavyList().map(o => `<b>${esc(exName(o.x.exerciseId))}</b>: ${o.x.sets.length}${rr(o.r)}`).join('<br>')}</p><p class="muted">Load it heavy today. This is not a normal push day.</p><button class="btn" data-w="ok">Got it</button>`);
     hs.onclick = e => { if (e.target.dataset.w) hs.close(); };
   }
   if (!W.askedW) askWeight();
