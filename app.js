@@ -8,6 +8,8 @@ import { loadDemo, removeDemo } from './demo.js';
 import { statsView } from './stats.js';
 import { historyView } from './history.js';
 import { compareView } from './compare.js';
+import { recordsView } from './records.js';
+import { intakeView } from './intake.js';
 import { seedOnce, exercisesView, workoutView } from './views.js';
 import { SEED_ROUTINES, EXTRA_ROUTINES, slug } from './data.js';
 
@@ -44,7 +46,7 @@ const TABS = [['home', IC('M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10'), 'Home'], ['wor
   ['exercises', IC('M4 6h16M4 12h16M4 18h10'), 'Exercises'], ['food', IC('M7 3v8M11 3v8M7 7h4M9 11v10M17 3c-2 2-2 8 0 9v9'), 'Food'],
   ['profile', IC('M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6'), 'Profile']];
 const soon = (t, p) => v => { v.innerHTML = `<h1>${t}</h1><div class="card">Coming in ${p}.</div>`; };
-const views = { home: homeView, workout: workoutView, exercises: exercisesView, stats: statsView, history: historyView, compare: compareView, body: bodyView, tools: toolsView, food: foodView, profile };
+const views = { home: homeView, workout: workoutView, exercises: exercisesView, stats: statsView, history: historyView, compare: compareView, records: recordsView, intake: intakeView, body: bodyView, tools: toolsView, food: foodView, profile };
 
 function toast(m) {
   let t = $('#toast');
@@ -102,7 +104,7 @@ function shell() {
 async function route() {
   const v = $('#view'); if (!v) return;
   const k = location.hash.slice(2) || 'home', key = views[k] ? k : 'home';
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.k === (['stats', 'body', 'tools', 'history', 'compare'].includes(key) ? 'profile' : key)));
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.k === (['stats', 'body', 'tools', 'history', 'compare', 'records', 'intake'].includes(key) ? 'profile' : key)));
   v.innerHTML = ''; v.onclick = v.oninput = null;
   try { await views[key](v); } catch (e) { v.innerHTML = `<p class="err">${esc(S.errMsg(e))}</p>`; }
 }
@@ -118,13 +120,19 @@ async function profile(v) {
     ? `<select data-k="${k}">${o.map(([a, b]) => `<option value="${a}"${a === settings[k] ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>`
     : t === 'check' ? `<input type="checkbox" data-k="${k}"${settings[k] ? ' checked' : ''}>`
       : `<input type="number" inputmode="decimal" step="any" min="0" data-k="${k}" value="${esc(settings[k])}">`) + '</label>';
-  v.innerHTML = `<h1>Profile</h1><a class="card resume" href="#/stats"><b>Statistics, calendar and reviews</b><br><span class="muted">Charts, muscle map, records</span></a><a class="card resume" href="#/history"><b>Workout history</b><br><span class="muted">Look back at every session, copy as text for AI</span></a><a class="card resume" href="#/compare"><b>Compare weeks and months</b><br><span class="muted">See how your strength changed</span></a><a class="card resume" href="#/body"><b>Body measurements and photos</b><br><span class="muted">Weight, waist, progress photos</span></a><a class="card resume" href="#/tools"><b>Tools, export and import</b><br><span class="muted">Plate calculator, 1RM, CSV, backup</span></a><h2>Settings</h2><form id="sf" class="card">${FIELDS.map(field).join('')}</form>
-    <h2>Account</h2><div class="card">${u ? `<p>${esc(u.email)}</p>
-      <button class="btn2" data-a="out">Sign out</button>`
-      : '<p class="muted">Demo mode: no account yet.</p>'}</div>
-    <h2>Data</h2><div class="card"><p class="muted"><small>Last backup: ${S.lastBackup() ? new Date(S.lastBackup()).toLocaleDateString('en-GB') : 'never'}. A safety copy is also kept on this phone automatically.</small></p><button class="btn2" data-a="backup">Download backup file</button><button class="btn2" data-a="share">Send backup to Google Drive or another app</button><button class="btn2" data-a="restore">Restore from a backup file</button><button class="btn2" data-a="plan">Reset my routines to the new plan (no file needed)</button><input type="file" id="rf" hidden><button class="btn2" data-a="seed">Import my starting numbers</button><button class="btn2" data-a="demo">Load a year of demo data</button><button class="btn2 danger" data-a="undemo">Delete demo data</button></div>
-    <h2>About</h2><div class="card"><p>App version: <b id="ver">${esc(version)}</b><br>Data schema version: <b>${S.SCHEMA_VERSION}</b><br>
-      Mode: ${S.cloudConfigured ? 'Cloud sync' : 'Demo (this device only)'}</p><button class="btn2" data-a="check">Check for updates</button></div>`;
+  const grp = (title, keys, open) => `<details class="grp"${open ? ' open' : ''}><summary>${esc(title)}</summary><div class="gb">${FIELDS.filter(f => keys.includes(f[0])).map(field).join('')}</div></details>`;
+  const lk = (h, t, d, c = '') => `<a href="#/${h}" class="${c}"><b>${t}</b><small>${d}</small></a>`;
+  v.innerHTML = `<h1>Profile</h1>
+    <h2>Progress</h2><div class="pgrid">${lk('records', '🏆 Personal records', 'Heaviest lift per exercise, with date', 'wide')}${lk('intake', 'Intake check', 'Is my food right? (2 weeks)', 'wide')}${lk('stats', 'Statistics', 'Charts, calendar, muscle map')}${lk('compare', 'Compare', 'Week vs week, month vs month')}${lk('history', 'History', 'Every workout, copy for AI')}${lk('body', 'Body', 'Weight, waist, photos')}</div>
+    <h2>Tools</h2><div class="pgrid">${lk('tools', 'Tools and export', 'Plate calc, 1RM, CSV, backup', 'wide')}</div>
+    <h2>Settings</h2><form id="sf">
+      ${grp('Units and appearance', ['theme', 'weightUnit', 'distUnit', 'weekStart'], true)}
+      ${grp('Rest timer and sounds', ['restOn', 'restBig', 'restSmall', 'timerSound', 'timerVolume', 'setSound', 'prVolume', 'restNote', 'bgTimer'])}
+      ${grp('Workout logging', ['keepAwake', 'rpe', 'warmupCalc', 'rounding', 'barWeight', 'warmupInStats', 'previousFrom'])}</form>
+    <details class="grp"><summary>Account</summary><div class="gb">${u ? `<p>${esc(u.email)}</p><button class="btn2" data-a="out">Sign out</button>` : '<p class="muted">Demo mode: no account yet.</p>'}</div></details>
+    <details class="grp"><summary>Backup and data</summary><div class="gb"><p class="muted"><small>Last backup: ${S.lastBackup() ? new Date(S.lastBackup()).toLocaleDateString('en-GB') : 'never'}. A safety copy is also kept on this phone automatically.</small></p><button class="btn2" data-a="backup">Download backup file</button><button class="btn2" data-a="share">Send backup to Google Drive or another app</button><button class="btn2" data-a="restore">Restore from a backup file</button><input type="file" id="rf" hidden></div></details>
+    <details class="grp"><summary>Advanced</summary><div class="gb"><button class="btn2" data-a="plan">Reset my routines to the new plan (no file needed)</button><button class="btn2" data-a="seed">Import my starting numbers</button><button class="btn2" data-a="demo">Load a year of demo data</button><button class="btn2 danger" data-a="undemo">Delete demo data</button></div></details>
+    <details class="grp"><summary>About</summary><div class="gb"><p>App version: <b id="ver">${esc(version)}</b><br>Data schema version: <b>${S.SCHEMA_VERSION}</b><br>Mode: ${S.cloudConfigured ? 'Cloud sync' : 'Demo (this device only)'}</p><button class="btn2" data-a="check">Check for updates</button></div></details>`;
   $('#sf').onchange = async e => {
     const el = e.target, k = el.dataset.k; if (!k) return;
     const t = FIELDS.find(f => f[0] === k)[2];

@@ -133,3 +133,23 @@ a.stat{display:block;text-decoration:none;color:var(--text)}
 
 .card.ex.hv{border-left:4px solid #e5484d}.card.ex.hv .rh .link{color:#ff6b6b;font-weight:700}
 .chk{display:flex;align-items:center;gap:8px;min-height:44px}.chk input{width:22px;height:22px}
+/* heavy toggle (manual) */
+.hvtog{width:100%;min-height:44px;margin:8px 0;border-radius:12px;border:2px solid var(--line);background:var(--s1);color:var(--text);font-weight:600}
+.hvtog.on{border-color:#e5484d;background:color-mix(in srgb,#e5484d 22%,transparent);color:#ff6b6b}
+.card.hvedit{border:2px solid #e5484d}
+.rl2.hvrow span:first-child{color:#ff6b6b;font-weight:700}
+/* profile + records + intake */
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 16px}
+.pgrid a{display:flex;flex-direction:column;gap:2px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--s1);color:var(--text);text-decoration:none;min-height:76px}
+.pgrid a b{font-size:1rem}.pgrid a small{color:var(--mut)}
+.pgrid a.wide{grid-column:1/-1;border-color:var(--acc)}
+details.grp{background:var(--s1);border:1px solid var(--line);border-radius:16px;margin:8px 0;padding:0 14px}
+details.grp>summary{list-style:none;cursor:pointer;min-height:52px;display:flex;align-items:center;justify-content:space-between;font-weight:600}
+details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary::after{content:'›';transform:rotate(90deg);color:var(--mut);font-size:1.3rem}
+details.grp[open]>summary::after{transform:rotate(-90deg)}
+details.grp .gb{padding-bottom:12px}
+.prrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.prrow b{display:block}.prrow small{color:var(--mut)}.prrow .pw{font-size:1.25rem;font-weight:800;text-align:right;white-space:nowrap}.prrow .pw small{display:block;font-weight:400}
+.verdict{border-left:5px solid var(--acc)}.verdict.good{border-left-color:#2fbf71}.verdict.warn2{border-left-color:#ff9f43}.verdict.bad{border-left-color:#e5484d}
+.verdict h2{margin:0 0 6px}

@@ -128,7 +128,7 @@ export async function workoutView(v) {
     }
     if (!t) return;
     const r = rs.find(x => x.id === t.dataset.r);
-    const d = sheet(`<h3>${esc(r.title)}</h3>${r.exercises.map(x => `<p class="rl2"><span>${esc(exName(x.exerciseId))}</span><span class="muted">${x.sets.length} × ${rng(x.sets[0])}</span></p>`).join('')}
+    const d = sheet(`<h3>${esc(r.title)}</h3>${r.exercises.map(x => `<p class="rl2${x.heavy ? ' hvrow' : ''}"><span>${x.heavy ? '🔴 ' : ''}${esc(exName(x.exerciseId))}</span><span class="muted">${x.sets.length} × ${rng(x.sets[0])}</span></p>`).join('')}
       <button class="btn big" data-a="start">Start ${esc(r.title)}</button><button class="btn2" data-a="edit">Edit routine</button><div class="row"><button data-a="dup">Duplicate</button><button data-a="del" class="danger">Delete</button></div>`);
     d.onclick = async ev => {
       const a = ev.target.dataset.a; if (!a) return;
@@ -161,12 +161,12 @@ function editRoutine(r, done) {
   const R = JSON.parse(JSON.stringify(r)), d = sheet('<div id="re"></div>'), num = (el, lo, hi) => Math.min(hi, Math.max(lo, parseInt(el.value) || 0));
   const draw = () => {
     $('#re', d).innerHTML = `<h3>Edit routine</h3><label>Name<input id="rn" maxlength="60" value="${esc(R.title)}"></label>
-      ${R.exercises.map((x, i) => `<div class="card" data-i="${i}"><b>${esc(exName(x.exerciseId))}</b>
+      ${R.exercises.map((x, i) => `<div class="card${x.heavy ? ' hvedit' : ''}" data-i="${i}"><b>${esc(exName(x.exerciseId))}</b>
         <div class="re4"><label>Sets<input data-f="n" type="number" inputmode="numeric" min="1" max="12" value="${x.sets.length}"></label>
         <label>Reps from<input data-f="a" type="number" inputmode="numeric" min="1" max="100" value="${x.sets[0]?.repsMin ?? ''}"></label>
         <label>to<input data-f="b" type="number" inputmode="numeric" min="1" max="100" value="${x.sets[0]?.repsMax ?? ''}"></label>
         <label>Rest (sec)<input data-f="rest" type="number" inputmode="numeric" min="0" max="900" value="${x.restSec || ''}"></label></div>
-        <label class="chk"><input type="checkbox" data-f="hv"${x.heavy ? ' checked' : ''}> Heavy day exercise (shows in red)</label>
+        <button type="button" class="hvtog${x.heavy ? ' on' : ''}" data-e="hv" aria-pressed="${!!x.heavy}">${x.heavy ? '🔴 Heavy: ON (tap to turn off)' : '⚪ Mark as heavy (red)'}</button>
         <label>Previous values from<select data-f="pv"><option value="">Automatic</option><option value="routine"${x.prevFrom === 'routine' ? ' selected' : ''}>This workout, last time I did it</option><option value="exercise"${x.prevFrom === 'exercise' ? ' selected' : ''}>Any workout, last time I did the exercise</option></select></label>
         <div class="row"><button data-e="up" aria-label="Move up">↑</button><button data-e="dn" aria-label="Move down">↓</button><button data-e="swap">Swap</button><button data-e="rm" class="danger">Remove</button></div></div>`).join('') || '<p class="muted">No exercises yet.</p>'}
       <button class="btn2" data-e="add">+ Add exercise</button><div class="row"><button data-e="cancel">Cancel</button><button class="btn" data-e="save">Save</button></div>`;
@@ -194,6 +194,7 @@ function editRoutine(r, done) {
     if (k === 'up' && i > 0) [L[i - 1], L[i]] = [L[i], L[i - 1]];
     else if (k === 'dn' && i < L.length - 1) [L[i + 1], L[i]] = [L[i], L[i + 1]];
     else if (k === 'rm') L.splice(i, 1);
+    else if (k === 'hv') L[i].heavy = !L[i].heavy;
     else if (k === 'swap') { const id = await pickExercise(); if (id) L[i].exerciseId = id; }
     else if (k === 'add') { const id = await pickExercise(); if (id) L.push({ exerciseId: id, restSec: 90, notes: '', supersetId: null, sets: Array.from({ length: 3 }, () => ({ type: 'normal', weight: null, repsMin: 8, repsMax: 12 })) }); }
     draw();

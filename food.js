@@ -51,7 +51,6 @@ async function diary(el) {
       ${s.items.map((i, ii) => `<button class="item" data-e="${si}:${ii}"><span><b>${esc(i.n)}</b><small>${esc(i.label)} · ${i.p}P ${i.c}C ${i.f}F</small></span><b>${i.k}</b></button>`).join('')}
       <button class="btn2" data-add="${si}">+ Add food</button></section>`).join('') || '<p class="muted">Nothing logged yet. Add a meal slot below, or tap Quick snack.</p>'}
     <div class="row"><button data-ns>+ New meal slot</button><button data-snack class="btn">Quick snack</button></div>
-    <div class="row"><button data-copy>Copy yesterday</button></div>
     <div class="card"><label>Weigh-in (${cfg.weightUnit})<input id="wi" inputmode="decimal" value="${wt}"></label><button class="btn2" data-wi>Save weight</button></div>`;
 }
 
@@ -64,7 +63,6 @@ async function onClick(e) {
   if (d.ns !== undefined) { const n = await ask('New meal slot', 'Name', 'Meal ' + (day.slots.length + 1), ['Post-Gym', 'Late Snack', 'Snacks', 'Pre-Gym']); if (n) { day.slots.push({ id: 's' + Date.now().toString(36), name: n, items: [] }); await saveDay(); render(); } return; }
   if (d.snack !== undefined) { let i = day.slots.findIndex(s => s.name === 'Snacks'); if (i < 0) { day.slots.push({ id: 's' + Date.now().toString(36), name: 'Snacks', items: [] }); i = day.slots.length - 1; await saveDay(); } return addSheet(i); }
   if (d.add !== undefined) return addSheet(+d.add);
-  if (d.copy !== undefined) { const y = await S.get('foodLogs/' + shift(date, -1)); if (!y?.slots?.length) return toast('Nothing logged yesterday.'); y.slots.forEach(s => day.slots.push({ ...s, id: 's' + Math.random().toString(36).slice(2, 7) })); await saveDay(); return render(); }
   if (d.wi !== undefined) { const w = parseFloat($('#wi').value.replace(',', '.')); if (!w) return; const old = (await S.get('measurements/' + date)) || {}; const { demo, ...o } = old; await S.set('measurements/' + date, { ...o, date, fields: { ...(o.fields || {}), weight: w } }); return toast('Weight saved.'); }
   if (d.sm !== undefined) return slotMenu(+d.sm);
   if (d.e !== undefined) return editItem(...d.e.split(':').map(Number));
@@ -73,10 +71,15 @@ async function onClick(e) {
 }
 
 function slotMenu(si) {
-  const s = day.slots[si], dlg = sheet(`<h3>${esc(s.name)}</h3><button class="btn2" data-a="ren">Rename</button><button class="btn2" data-a="tpl">Save as meal template</button><button class="btn2 danger" data-a="del">Delete this slot</button>`);
+  const s = day.slots[si], dlg = sheet(`<h3>${esc(s.name)}</h3><button class="btn2" data-a="dup">Duplicate this meal</button><button class="btn2" data-a="ren">Rename</button><button class="btn2" data-a="tpl">Save as meal template</button><button class="btn2 danger" data-a="del">Delete this slot</button>`);
   dlg.onclick = async e => {
     const a = e.target.dataset.a; if (!a) return; dlg.close();
-    if (a === 'ren') { const n = await ask('Rename', 'Name', s.name); if (n) s.name = n; }
+    if (a === 'dup') {
+      const n = await ask('Duplicate meal', 'Name of the copy', 'Meal ' + (day.slots.length + 1), ['Post-Gym', 'Snacks']); if (!n) return;
+      day.slots.splice(si + 1, 0, { id: 's' + Date.now().toString(36), name: n, items: s.items.map(i => ({ ...i })) });
+      toast('Meal duplicated.');
+    }
+    else if (a === 'ren') { const n = await ask('Rename', 'Name', s.name); if (n) s.name = n; }
     else if (a === 'tpl') { if (!s.items.length) return toast('Add food first.'); const n = await ask('Save as meal', 'Template name', s.name); if (!n) return; await S.set('savedMeals/m_' + Date.now().toString(36), { name: n, items: s.items, updatedAt: Date.now() }); return toast('Template saved.'); }
     else day.slots.splice(si, 1);
     await saveDay(); render();
@@ -200,7 +203,7 @@ async function ana(el) {
   const mx = Math.max(1, ...vals), cal = vals.map(n => `<i style="height:${Math.max(3, n / mx * 100)}%" title="${n}"></i>`).join('');
   const x0 = A.length && A[0].d, span = A.length > 1 ? new Date(A[A.length - 1].d) - new Date(x0) || 1 : 1;
   const norm = (k, c) => { if (A.length < 2) return ''; const v = A.map(a => a[k]), lo = Math.min(...v), hi = Math.max(...v); return `<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${A.map(a => `${(24 + (new Date(a.d) - new Date(x0)) / span * 272).toFixed(1)},${(120 - (hi === lo ? .5 : (a[k] - lo) / (hi - lo)) * 96).toFixed(1)}`).join(' ')}"/>`; };
-  el.innerHTML = `<div class="chips">${[[14, '14 days'], [30, '30 days'], [90, '90 days']].map(([d, l]) => `<button class="chip${d === range ? ' on' : ''}" data-rg="${d}">${l}</button>`).join('')}</div>
+  el.innerHTML = `<a class="card resume" href="#/intake"><b>Intake check</b><br><span class="muted">Is my food right for my strength and weight? (last 2 weeks)</span></a><div class="chips">${[[14, '14 days'], [30, '30 days'], [90, '90 days']].map(([d, l]) => `<button class="chip${d === range ? ' on' : ''}" data-rg="${d}">${l}</button>`).join('')}</div>
     <div class="card grid"><div><b>${avg(days.slice(-7), kc)}</b><small>Avg kcal, 7 days</small></div><div><b>${avg(days.slice(-30), kc)}</b><small>Avg kcal, 30 days</small></div><div><b>${avg(days.slice(-7), pr)}</b><small>Avg protein, 7 days</small></div><div><b>${avg(days.slice(-30), pr)}</b><small>Avg protein, 30 days</small></div></div>
     <h2>Calories ${bkt > 1 ? '(weekly average)' : 'per day'}</h2><div class="card"><div class="bars">${cal}</div></div>
     <h2>Protein per day (g)</h2><div class="card">${line(shown.filter(d => pr(d) != null).map(d => ({ x: new Date(d).getTime(), y: pr(d) })), n => Math.round(n))}</div>

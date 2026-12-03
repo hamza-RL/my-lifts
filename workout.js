@@ -103,9 +103,8 @@ const sugOf = x => {
   if (!(COLS[exById(x.exerciseId)?.type || 'wr'] || COLS.wr).includes('weight')) return null;
   return suggest(x.exerciseId, WS, cfg, x.sets.map(s => parseRange(s.target)).find(Boolean));
 };
-// A heavy exercise is one whose rep target tops out at 6 or fewer (like 3 x 5-6). It gets a warning, not an overload suggestion.
-// Heavy = marked as heavy in the routine, or the rep target tops out at 6 or fewer.
-const heavyOf = x => { const r = x.sets.map(s => parseRange(s.target)).find(Boolean); return x.heavy ? (r || [0, 0]) : r && r[1] <= 6 ? r : null; };
+// Heavy = only what YOU mark as heavy in Edit routine. Nothing is detected automatically.
+const heavyOf = x => { const r = x.sets.map(s => parseRange(s.target)).find(Boolean); return x.heavy ? (r || [0, 0]) : null; };
 const rr = r => (r[0] ? ` × ${r[0]}–${r[1]}` : '');
 const heavyList = () => W.exercises.map(x => ({ x, r: heavyOf(x) })).filter(o => o.r);
 const heavyBar = () => { const h = heavyList(); return h.length ? `<div class="heavybar"><b>HEAVY DAY</b><span>${h.map(o => `${esc(exName(o.x.exerciseId))} ${o.x.sets.length}${rr(o.r)}`).join(', ')}. Go heavy, not your normal weight.</span></div>` : ''; };
